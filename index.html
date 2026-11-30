@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>DiskScope — Dosya Sistemi Gezgini</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="DiskScope ana sayfa">
+        <span class="brand-mark">D</span>
+        <span><strong>DiskScope</strong><small>FILE SYSTEM ANALYZER</small></span>
+      </a>
+      <nav id="breadcrumbs" class="breadcrumbs" aria-label="Gezinme yolu"></nav>
+      <div class="global-search">
+        <span class="search-icon" aria-hidden="true">⌕</span>
+        <input id="global-search" type="search" placeholder="Dosya adı, .uzantı veya &gt; boyut ara…" aria-label="Dosya sisteminde ara">
+        <select id="search-mode" aria-label="Arama algoritması">
+          <option value="bfs">BFS</option>
+          <option value="dfs">DFS</option>
+        </select>
+        <div id="search-results" class="search-results" hidden></div>
+      </div>
+      <label class="dataset-select">
+        <span>VERİ SETİ</span>
+        <select id="dataset">
+          <option value="sample">Örnek Proje Ağacı</option>
+          <option value="100">100 Kayıt</option>
+          <option value="10000">10.000 Kayıt</option>
+        </select>
+      </label>
+      <button id="theme-toggle" class="icon-button" title="Tema değiştir" aria-label="Tema değiştir">◐</button>
+    </header>
+
+    <section class="summary-strip" aria-label="Disk özeti">
+      <div class="summary-item"><span class="summary-icon violet">▣</span><span><small>KULLANILAN ALAN</small><strong id="total-size">—</strong></span></div>
+      <div class="summary-item"><span class="summary-icon blue">▤</span><span><small>DOSYA</small><strong id="file-count">—</strong></span></div>
+      <div class="summary-item"><span class="summary-icon amber">▧</span><span><small>KLASÖR</small><strong id="folder-count">—</strong></span></div>
+      <div class="summary-item"><span class="summary-icon green">⌁</span><span><small>MAKS. DERİNLİK</small><strong id="tree-depth">—</strong></span></div>
+      <div class="summary-note"><span class="status-pulse"></span> Yerel bellek üzerinde çalışıyor <span class="separator">·</span> <span id="node-count">0</span> düğüm</div>
+    </section>
+
+    <main class="workspace">
+      <aside class="panel tree-panel">
+        <div class="panel-heading">
+          <div><span class="eyebrow">DOSYA SİSTEMİ</span><h2>Ağaç Gezgini</h2></div>
+          <button id="expand-all" class="subtle-button" title="Klasörleri genişlet">Genişlet</button>
+        </div>
+        <div id="tree-view" class="tree-view" role="tree" aria-label="Dosya sistemi ağacı"></div>
+        <div class="panel-foot"><span class="legend-dot"></span> Klasör boyutu alt öğeler dahil</div>
+      </aside>
+
+      <section class="panel content-panel">
+        <div class="content-heading">
+          <div class="folder-title">
+            <span class="folder-large">▰</span>
+            <div><span class="eyebrow">GEÇERLİ DİZİN</span><h1 id="current-folder-name">root</h1></div>
+          </div>
+          <div class="toolbar">
+            <button class="tool-button" data-action="new-folder"><span>＋</span> Yeni klasör</button>
+            <button class="tool-button primary" data-action="new-file"><span>＋</span> Dosya ekle</button>
+          </div>
+        </div>
+        <div class="content-meta">
+          <span id="folder-meta">0 öğe</span>
+          <span class="meta-right"><span class="sort-glyph">↕</span> Ada göre</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>AD</th><th>TÜR</th><th>BOYUT</th><th>ALAN PAYI</th><th>DEĞİŞTİRİLME</th></tr></thead>
+            <tbody id="file-list"></tbody>
+          </table>
+          <div id="empty-state" class="empty-state" hidden>
+            <span>▱</span><strong>Bu klasör henüz boş</strong><small>Yeni bir dosya veya klasör ekleyerek başlayın.</small>
+          </div>
+        </div>
+        <div class="selection-bar" id="selection-bar" hidden>
+          <span id="selection-label"></span>
+          <div>
+            <button class="subtle-button" data-action="rename">Yeniden adlandır</button>
+            <button class="subtle-button" data-action="move">Taşı</button>
+            <button class="subtle-button danger-text" data-action="delete">Sil</button>
+          </div>
+        </div>
+        <div class="content-footer">
+          <span><span class="footer-led"></span> Tüm değişiklikler anında yansıtılır</span>
+          <span id="last-updated">Güncel</span>
+        </div>
+      </section>
+
+      <aside class="right-column">
+        <section class="panel distribution-panel">
+          <div class="panel-heading compact">
+            <div><span class="eyebrow">DEPOLAMA</span><h2>Disk dağılımı</h2></div>
+            <span class="live-tag">CANLI</span>
+          </div>
+          <div class="distribution-total"><strong id="selected-size">—</strong><span>seçili dizin</span></div>
+          <div id="distribution-bars" class="distribution-bars"></div>
+          <div id="distribution-legend" class="distribution-legend"></div>
+        </section>
+
+        <section class="panel traversal-panel">
+          <div class="panel-heading compact">
+            <div><span class="eyebrow">ALGORİTMA LAB</span><h2>Traversal akışı</h2></div>
+            <div class="segmented" role="group" aria-label="Traversal türü">
+              <button class="active" data-traversal="dfs">DFS</button><button data-traversal="bfs">BFS</button>
+            </div>
+          </div>
+          <div class="traversal-caption"><span id="traversal-status">Düğüm ziyaret sırası</span><button id="play-traversal" class="play-button" aria-label="Animasyonu başlat">▶</button></div>
+          <div id="traversal-list" class="traversal-list"></div>
+        </section>
+
+        <section class="panel benchmark-panel">
+          <div class="panel-heading compact">
+            <div><span class="eyebrow">PERFORMANS LAB</span><h2>Benchmark</h2></div>
+            <button id="run-benchmark" class="run-button">Çalıştır <span>↗</span></button>
+          </div>
+          <div class="benchmark-table-wrap">
+            <table class="benchmark-table">
+              <thead><tr><th>İŞLEM</th><th>100</th><th>10K</th></tr></thead>
+              <tbody id="benchmark-results">
+                <tr><td>DFS arama</td><td>—</td><td>—</td></tr>
+                <tr><td>BFS arama</td><td>—</td><td>—</td></tr>
+                <tr><td>Post-order boyut</td><td>—</td><td>—</td></tr>
+                <tr><td>Ekleme / taşıma</td><td>—</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="benchmark-note"><span>ⓘ</span> Ortalama süre · performance.now() · ms</div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <section class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-heading"><div><span class="eyebrow">DOSYA SİSTEMİ İŞLEMİ</span><h2 id="modal-title">Yeni öğe</h2></div><button id="modal-close" class="icon-button" aria-label="Kapat">×</button></div>
+      <form id="modal-form">
+        <div id="modal-fields"></div>
+        <div class="modal-actions"><button type="button" id="modal-cancel" class="tool-button">Vazgeç</button><button type="submit" class="tool-button primary">Onayla</button></div>
+      </form>
+    </section>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="src/structures/FileNode.js"></script>
+  <script src="src/structures/FileSystemTree.js"></script>
+  <script src="src/structures/CustomQueue.js"></script>
+  <script src="src/structures/CustomStack.js"></script>
+  <script src="src/algorithms/traversal.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
